@@ -29,14 +29,14 @@ class GrampsjsLogin extends GrampsjsAppStateMixin(LitElement) {
           margin: auto;
           height: 100%;
           width: 100%;
-          max-width: 25em;
+          max-width: 28em;
         }
 
         #login-form {
           margin: auto;
           max-width: 90vw;
           position: relative;
-          top: 20vh;
+          top: 8vh;
         }
 
         #login-form md-filled-button {
@@ -296,7 +296,71 @@ class GrampsjsLogin extends GrampsjsAppStateMixin(LitElement) {
           @submit="${this._submitLogin}"
           @keydown="${this._handleFormKeydown}"
         >
-          <h2>${this._('Log in to Gramps Web')}</h2>
+          <h2
+            style="margin: 0 0 10px 0; font-size: 1.5rem; text-align: center; color: var(--md-sys-color-on-surface, #201a18);"
+          >
+            Zaloguj się
+          </h2>
+          <div
+            style="background: var(--md-sys-color-surface-container, #f5f0eb); border: 1px solid var(--md-sys-color-outline-variant, rgba(0,0,0,0.12)); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.03);"
+          >
+            <div
+              style="margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--md-sys-color-outline-variant, rgba(0,0,0,0.1)); font-size: 0.85rem; color: var(--md-sys-color-on-surface, #201a18);"
+            >
+              <div
+                style="font-weight: 700; color: var(--md-sys-color-primary, #6D4C41); margin-bottom: 3px;"
+              >
+                Do przeglądania:
+              </div>
+              <div
+                style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;"
+              >
+                <span
+                  >Login:
+                  <strong
+                    style="font-family: monospace; background: var(--md-sys-color-surface, #fff); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--md-sys-color-outline-variant, #ddd); cursor: pointer;"
+                    title="Kliknij, aby uzupełnić"
+                    @click="${this._fillGuestCredentials}"
+                    >gosc</strong
+                  ></span
+                >
+                <span
+                  >Hasło:
+                  <strong
+                    style="font-family: monospace; background: var(--md-sys-color-surface, #fff); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--md-sys-color-outline-variant, #ddd); cursor: pointer;"
+                    title="Kliknij, aby uzupełnić"
+                    @click="${this._fillGuestCredentials}"
+                    >gosc</strong
+                  ></span
+                >
+                <button
+                  type="button"
+                  @click="${this._fillGuestCredentials}"
+                  style="background: var(--md-sys-color-primary, #6D4C41); color: #fff; border: none; border-radius: 4px; padding: 2px 7px; font-size: 0.74rem; font-weight: 600; cursor: pointer;"
+                >
+                  Wypełnij
+                </button>
+              </div>
+            </div>
+            <div
+              style="font-size: 0.85rem; color: var(--md-sys-color-on-surface, #201a18); line-height: 1.35;"
+            >
+              <div
+                style="font-weight: 700; color: var(--md-sys-color-primary, #6D4C41); margin-bottom: 2px;"
+              >
+                Do edycji:
+              </div>
+              <span
+                >Załóż konto lub skontaktuj się z
+                <strong>Mateuszem Jarząb</strong>:
+                <a
+                  href="tel:533235411"
+                  style="color: var(--md-sys-color-primary, #6D4C41); font-weight: 700; text-decoration: underline;"
+                  >533 235 411</a
+                ></span
+              >
+            </div>
+          </div>
           ${localAuthDisabled
             ? ''
             : html`
@@ -443,6 +507,17 @@ class GrampsjsLogin extends GrampsjsAppStateMixin(LitElement) {
         </form>
       </div>
     `
+  }
+
+  _fillGuestCredentials() {
+    const u = this.shadowRoot.getElementById('username')
+    const p = this.shadowRoot.getElementById('password')
+    if (u && p) {
+      u.value = 'gosc'
+      p.value = 'gosc'
+      this.credentials = {username: 'gosc', password: 'gosc'}
+      this.requestUpdate()
+    }
   }
 
   async _submitLogin(e) {
