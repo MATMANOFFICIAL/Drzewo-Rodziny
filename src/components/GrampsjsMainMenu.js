@@ -46,6 +46,7 @@ const GROUPS = [
     {id: 'home', href: '/', pages: ['home'], label: 'Home'},
     {id: 'blog', href: '/blog', pages: ['blog'], label: 'Blog'},
     {id: 'tree', href: '/tree', pages: ['tree'], label: 'Family Tree'},
+    {id: 'book', href: '/book', pages: ['book'], label: 'Książka'},
     {
       id: 'timeline',
       href: '/timeline',
@@ -85,6 +86,12 @@ const GROUPS = [
       pages: ['revisions', 'revision'],
       label: 'Revisions',
     },
+    {
+      id: 'visitors',
+      href: '/visitors',
+      pages: ['visitors'],
+      label: 'Odwiedzający',
+    },
   ],
 ]
 
@@ -93,6 +100,9 @@ const ICONS = {
   home: [mdiHomeOutline, mdiHome],
   blog: [mdiRss],
   tree: [mdiFamilyTree],
+  book: [
+    'M19 2H14C12.9 2 12 2.9 12 4C12 2.9 11.1 2 10 2H5C3.9 2 3 2.9 3 4V19C3 20.1 3.9 21 5 21H10C11.1 21 12 20.1 12 19C12 20.1 12.9 21 14 21H19C20.1 21 21 20.1 21 19V4C21 2.9 20.1 2 19 2M10 19H5V4H10V19M19 19H14V4H19V19Z',
+  ],
   timeline: [mdiTimelineOutline, mdiTimeline],
   map: [mdiMapOutline, mdiMap],
   dna: [mdiDna],
@@ -105,6 +115,9 @@ const ICONS = {
   reports: [mdiFileExportOutline, mdiFileExport],
   export: [mdiDownloadOutline, mdiDownload],
   revisions: [mdiSourceCommit],
+  visitors: [
+    'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z',
+  ],
 }
 
 class GrampsjsMainMenu extends GrampsjsAppStateMixin(LitElement) {
@@ -204,6 +217,7 @@ class GrampsjsMainMenu extends GrampsjsAppStateMixin(LitElement) {
   }
 
   _isShown(id) {
+    if (id === 'visitors') return this.appState.permissions.canManageUsers
     if (id === 'dna') return !this.appState.frontendConfig.hideDNALink
     if (id === 'chat') return this.canUseChat
     if (id === 'revisions') return this.appState.permissions.canViewPrivate

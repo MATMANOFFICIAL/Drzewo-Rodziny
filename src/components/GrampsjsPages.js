@@ -58,6 +58,8 @@ import '../views/GrampsjsViewNewRepository.js'
 import '../views/GrampsjsViewNewNote.js'
 import '../views/GrampsjsViewNewMedia.js'
 import '../views/GrampsjsViewNewTask.js'
+import '../views/book-viewer.js'
+import '../views/visitors-viewer.js'
 import '../views/GrampsjsViewNewBlogPost.js'
 import '../views/GrampsjsViewHelp.js'
 import '../views/GrampsjsViewTimeline.js'
@@ -365,6 +367,16 @@ class GrampsjsPages extends GrampsjsAppStateMixin(LitElement) {
         ?active=${this.appState.path.page === 'revision'}
         .appState="${this.appState}"
       ></grampsjs-view-revision>
+      <grampsjs-view-book
+        class="page"
+        ?active=${this.appState.path.page === 'book'}
+        .appState="${this.appState}"
+      ></grampsjs-view-book>
+      <grampsjs-view-visitors
+        class="page"
+        ?active=${this.appState.path.page === 'visitors'}
+        .appState="${this.appState}"
+      ></grampsjs-view-visitors>
 
       <grampsjs-view-new-person
         class="page"
