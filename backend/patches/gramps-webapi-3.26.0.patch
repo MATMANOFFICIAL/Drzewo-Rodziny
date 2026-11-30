@@ -1,0 +1,170 @@
+--- a/gramps_webapi/app.py
++++ b/gramps_webapi/app.py
+@@ -420,4 +420,11 @@
+     def ready():
+         return {"status": "ready"}, 200
+ 
++    try:
++        from visitors_tracker import init_visitors_tracker
++        init_visitors_tracker(app)
++        app.logger.info("Visitors tracker initialized successfully.")
++    except Exception as exc:
++        app.logger.warning("Could not initialize visitors tracker: %s", exc)
++
+     return app
+--- a/gramps_webapi/api/resources/filters.py
++++ b/gramps_webapi/api/resources/filters.py
+@@ -213,6 +213,130 @@
+     )
+ 
+ 
++class MyInteger:
++    """Number option widget stub."""
++    def __init__(self, *args, **kwargs):
++        pass
++
++
++class DegreesOption(MyInteger):
++    """Degrees number option for DegreesOfSeparation filter."""
++    def __init__(self, database=None):
++        super().__init__()
++
++
++class DegreesOfSeparation(Rule):
++    """Filter rule that matches relatives by degrees of separation."""
++
++    labels = ["ID:", ("Degrees:", DegreesOption)]
++    name = "People separated less than <N> degrees of <person>"
++    category = "Relationship filters"
++    description = "Filter rule that matches relatives by degrees of separation"
++
++    def prepare(self, db: DbReadBase, user=None):
++        self.db = db
++        self.selected_handles: set[str] = set()
++        self.persons: set[str] = set()
++        try:
++            degrees = int(self.list[1])
++        except (IndexError, ValueError, TypeError):
++            degrees = 2
++
++        self.get_root_handle()
++        self.selected_handles.update(self.persons)
++        for _ in range(degrees):
++            frontier, self.persons = self.persons, set()
++            for handle in frontier:
++                person = getattr(self.db, "get_raw_person_data", None) and self.db.get_raw_person_data(handle)
++                if not person and hasattr(self.db, "get_person_from_handle"):
++                    person = self.db.get_person_from_handle(handle)
++                if person:
++                    self.get_parents(person)
++                    self.get_children(person)
++                    self.get_siblings(person)
++                    self.get_partners(person)
++            self.persons -= self.selected_handles
++            self.selected_handles.update(self.persons)
++
++    def get_root_handle(self):
++        if not self.list:
++            return
++        pid = self.list[0]
++        person = getattr(self.db, "_get_raw_person_from_id_data", None) and self.db._get_raw_person_from_id_data(pid)
++        if not person and hasattr(self.db, "get_person_from_gramps_id"):
++            person = self.db.get_person_from_gramps_id(pid)
++        if not person and hasattr(self.db, "get_person_from_handle"):
++            person = self.db.get_person_from_handle(pid)
++        if person:
++            handle = getattr(person, "handle", None) or (hasattr(person, "get_handle") and person.get_handle())
++            if handle:
++                self.persons.add(handle)
++
++    def _get_fam(self, fam_h):
++        fam = getattr(self.db, "get_raw_family_data", None) and self.db.get_raw_family_data(fam_h)
++        if not fam and hasattr(self.db, "get_family_from_handle"):
++            fam = self.db.get_family_from_handle(fam_h)
++        return fam
++
++    def get_parents(self, person):
++        parent_fams = getattr(person, "parent_family_list", None)
++        if parent_fams is None and hasattr(person, "get_parent_family_handle_list"):
++            parent_fams = person.get_parent_family_handle_list()
++        for fam_h in parent_fams or []:
++            fam = self._get_fam(fam_h)
++            if fam:
++                f_h = getattr(fam, "father_handle", None) or (hasattr(fam, "get_father_handle") and fam.get_father_handle())
++                m_h = getattr(fam, "mother_handle", None) or (hasattr(fam, "get_mother_handle") and fam.get_mother_handle())
++                if f_h:
++                    self.persons.add(f_h)
++                if m_h:
++                    self.persons.add(m_h)
++
++    def get_children(self, person):
++        fams = getattr(person, "family_list", None)
++        if fams is None and hasattr(person, "get_family_handle_list"):
++            fams = person.get_family_handle_list()
++        for fam_h in fams or []:
++            fam = self._get_fam(fam_h)
++            if fam:
++                child_refs = getattr(fam, "child_ref_list", None) or (hasattr(fam, "get_child_ref_list") and fam.get_child_ref_list())
++                for child_ref in child_refs or []:
++                    ref = getattr(child_ref, "ref", None) or (hasattr(child_ref, "get_reference_handle") and child_ref.get_reference_handle())
++                    if ref:
++                        self.persons.add(ref)
++
++    def get_siblings(self, person):
++        parent_fams = getattr(person, "parent_family_list", None)
++        if parent_fams is None and hasattr(person, "get_parent_family_handle_list"):
++            parent_fams = person.get_parent_family_handle_list()
++        for fam_h in parent_fams or []:
++            fam = self._get_fam(fam_h)
++            if fam:
++                child_refs = getattr(fam, "child_ref_list", None) or (hasattr(fam, "get_child_ref_list") and fam.get_child_ref_list())
++                for child_ref in child_refs or []:
++                    ref = getattr(child_ref, "ref", None) or (hasattr(child_ref, "get_reference_handle") and child_ref.get_reference_handle())
++                    if ref:
++                        self.persons.add(ref)
++
++    def get_partners(self, person):
++        fams = getattr(person, "family_list", None)
++        if fams is None and hasattr(person, "get_family_handle_list"):
++            fams = person.get_family_handle_list()
++        for fam_h in fams or []:
++            fam = self._get_fam(fam_h)
++            if fam:
++                f_h = getattr(fam, "father_handle", None) or (hasattr(fam, "get_father_handle") and fam.get_father_handle())
++                m_h = getattr(fam, "mother_handle", None) or (hasattr(fam, "get_mother_handle") and fam.get_mother_handle())
++                if f_h:
++                    self.persons.add(f_h)
++                if m_h:
++                    self.persons.add(m_h)
++
++    def apply_to_one(self, db: DbReadBase, person) -> bool:
++        handle = getattr(person, "handle", None) or (hasattr(person, "get_handle") and person.get_handle())
++        return handle in self.selected_handles
++
++
+ MAX_FILTER_DEPTH = 5
+ 
+ _NAMESPACE_MODULES = {
+@@ -228,7 +352,11 @@
+ }
+ 
+ _ADDITIONAL_RULES: dict[str, list[type[Rule]]] = {
+-    "Person": [HasAssociationType, _matches_query_rule(PERSON, "People")],
++    "Person": [
++        HasAssociationType,
++        _matches_query_rule(PERSON, "People"),
++        DegreesOfSeparation,
++    ],
+     "Family": [_matches_query_rule(FAMILY, "Families")],
+     "Event": [_matches_query_rule(EVENT, "Events")],
+     "Place": [_matches_query_rule(PLACE, "Places")],
+--- a/gramps_webapi/auth/const.py
++++ b/gramps_webapi/auth/const.py
+@@ -76,6 +76,7 @@
+ 
+ PERMISSIONS[ROLE_GUEST] = {
+     PERM_EDIT_OWN_USER,
++    PERM_USE_CHAT,
+ }
+ 
+ PERMISSIONS[ROLE_MEMBER] = PERMISSIONS[ROLE_GUEST] | {
