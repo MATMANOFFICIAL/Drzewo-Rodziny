@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pl">
 
 <head>
   <meta charset="utf-8">
@@ -25,6 +25,58 @@
 <body>
   <gramps-js></gramps-js>
 
+  <script>
+    try {
+      const s = JSON.parse(localStorage.getItem('grampsjs_settings') || '{}')
+      let c = false
+      if (
+        !s.treeDefaultView ||
+        s.treeDefaultView === 'ancestor' ||
+        s.treeDefaultView === 'hourglass'
+      ) {
+        s.treeDefaultView = 'relationship'
+        c = true
+      }
+      if (!s.relationshipChartAnc || s.relationshipChartAnc === 2) {
+        s.relationshipChartAnc = 100
+        c = true
+      }
+      if (!s.lang || s.lang === 'en') {
+        s.lang = 'pl'
+        c = true
+      }
+      if (c) {
+        localStorage.setItem('grampsjs_settings', JSON.stringify(s))
+      }
+      const st = JSON.parse(
+        localStorage.getItem('grampsjs_settings_tree') || '{}'
+      )
+      let sc = false
+      for (const k in st) {
+        if (st[k]) {
+          if (
+            !st[k].treeDefaultView ||
+            st[k].treeDefaultView === 'ancestor' ||
+            st[k].treeDefaultView === 'hourglass'
+          ) {
+            st[k].treeDefaultView = 'relationship'
+            sc = true
+          }
+          if (!st[k].relationshipChartAnc || st[k].relationshipChartAnc === 2) {
+            st[k].relationshipChartAnc = 100
+            sc = true
+          }
+          if (!st[k].lang || st[k].lang === 'en') {
+            st[k].lang = 'pl'
+            sc = true
+          }
+        }
+      }
+      if (sc) {
+        localStorage.setItem('grampsjs_settings_tree', JSON.stringify(st))
+      }
+    } catch (e) {}
+  </script>
   <script type="module" src="./src/gramps-js.js"></script>
 </body>
 

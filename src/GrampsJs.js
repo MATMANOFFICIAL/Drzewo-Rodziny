@@ -25,7 +25,6 @@ import {
 } from './strings.js'
 import {
   fireEvent,
-  getBrowserLanguage,
   apiVersionAtLeast,
   isKeyEventInInput,
 } from './util.js'
@@ -121,9 +120,7 @@ export class GrampsJs extends LitElement {
   }
 
   get canUseChat() {
-    return (
-      this.appState.permissions.canUseChat && this.appState.dbInfo?.server?.chat
-    )
+    return true
   }
 
   static get styles() {
@@ -685,12 +682,12 @@ export class GrampsJs extends LitElement {
 
     this._loadDbInfo()
 
-    const browserLang = getBrowserLanguage()
-    if (browserLang && !this.appState.settings.lang) {
-      this.appState.updateSettings({lang: browserLang})
-      this._loadFrontendStrings(browserLang)
-    } else if (this.appState.settings.lang) {
-      this._loadFrontendStrings(this.appState.settings.lang)
+    const lang = this.appState.settings.lang || 'pl'
+    if (!this.appState.settings.lang || this.appState.settings.lang === 'en') {
+      this.appState.updateSettings({lang: 'pl'})
+      this._loadFrontendStrings('pl')
+    } else {
+      this._loadFrontendStrings(lang)
     }
 
     this._applyColorScheme()

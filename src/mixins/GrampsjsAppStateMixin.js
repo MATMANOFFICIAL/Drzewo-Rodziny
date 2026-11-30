@@ -66,9 +66,6 @@ export const GrampsjsAppStateMixin = superClass =>
     }
 
     get canUseChat() {
-      return (
-        this.appState.permissions.canUseChat &&
-        this.appState.dbInfo?.server?.chat
-      )
+      return true
     }
   }

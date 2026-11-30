@@ -303,7 +303,7 @@ export const chartDefinitions = {
         label: 'Max Degree of Separation',
         type: 'number',
         min: 0,
-        default: 2,
+        default: 100,
       },
       nameDisplayFormatSetting('relationshipChartNameDisplayFormat'),
     ],
