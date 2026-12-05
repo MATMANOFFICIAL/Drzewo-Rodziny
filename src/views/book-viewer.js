@@ -54,6 +54,9 @@ class GrampsViewBook extends HTMLElement {
 
   attributeChangedCallback(name, oldValue, newValue) {
     if (name === 'active' && this.hasAttribute('active')) {
+      if (!this.bookIndex) {
+        this.loadIndex();
+      }
       this.resetZoom();
       // Scroll to top of book view
       this.scrollIntoView({ behavior: 'smooth', block: 'start' });

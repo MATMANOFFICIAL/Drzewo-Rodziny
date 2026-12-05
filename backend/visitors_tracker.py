@@ -11,10 +11,10 @@ import datetime
 from flask import Blueprint, request, jsonify, g
 
 VISITORS_DB_PATH = os.environ.get(
-    "VISITORS_DB_PATH", "/var/lib/familytree/data/visitors.sqlite"
+    "VISITORS_DB_PATH", "/srv/data/private/familytree/data/visitors.sqlite"
 )
 USERS_DB_PATH = os.environ.get(
-    "USERS_DB_PATH", "/var/lib/familytree/data/users.sqlite"
+    "USERS_DB_PATH", "/srv/data/private/familytree/data/users.sqlite"
 )
 
 admin_visitors_bp = Blueprint("admin_visitors", __name__)
