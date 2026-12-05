@@ -158,13 +158,3 @@
      "Family": [_matches_query_rule(FAMILY, "Families")],
      "Event": [_matches_query_rule(EVENT, "Events")],
      "Place": [_matches_query_rule(PLACE, "Places")],
---- a/gramps_webapi/auth/const.py
-+++ b/gramps_webapi/auth/const.py
-@@ -76,6 +76,7 @@
- 
- PERMISSIONS[ROLE_GUEST] = {
-     PERM_EDIT_OWN_USER,
-+    PERM_USE_CHAT,
- }
- 
- PERMISSIONS[ROLE_MEMBER] = PERMISSIONS[ROLE_GUEST] | {

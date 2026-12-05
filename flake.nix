@@ -64,11 +64,6 @@
             BASE_URL = "http://localhost:${toString cfg.port}/"
             SEARCH_INDEX_DB_URI = "sqlite:///${cfg.dataDir}/data/indexdir/search_index.db"
             PROXY_FIX_X_FOR = 1
-
-            # --- AI Assistant Configuration ---
-            LLM_MODEL = ${builtins.toJSON cfg.llmModel}
-            LLM_ALLOW_WRITE_PROPOSALS = ${if cfg.llmAllowWriteProposals then "True" else "False"}
-            LLM_VISION = ${if cfg.llmVision then "True" else "False"}
           '';
 
           startScript = pkgs.writeShellScript "familytree-start" ''
@@ -84,7 +79,7 @@
             if [ ! -x "${cfg.dataDir}/venv/bin/python3" ]; then
               "${pkgs.python3}/bin/python3" -m venv "${cfg.dataDir}/venv"
               "${cfg.dataDir}/venv/bin/python3" -m pip install --no-cache-dir \
-                "gramps-webapi==3.26.0" "waitress" "pydantic-ai-slim[google]"
+                "gramps-webapi==3.26.0" "waitress"
             fi
 
             SITE_PACKAGES="$("${cfg.dataDir}/venv/bin/python3" -c 'import site; print(site.getsitepackages()[0])')"
@@ -154,25 +149,7 @@
             envFile = lib.mkOption {
               type = lib.types.nullOr lib.types.path;
               default = null;
-              description = "Path to environment file containing SECRET_KEY and API keys.";
-            };
-
-            llmModel = lib.mkOption {
-              type = lib.types.str;
-              default = "google:gemini-3.1-flash-lite-preview";
-              description = "LLM model identifier for Gramps Web AI assistant.";
-            };
-
-            llmAllowWriteProposals = lib.mkOption {
-              type = lib.types.bool;
-              default = true;
-              description = "Whether AI assistant may propose edits.";
-            };
-
-            llmVision = lib.mkOption {
-              type = lib.types.bool;
-              default = true;
-              description = "Whether AI assistant vision features are enabled.";
+              description = "Path to environment file containing SECRET_KEY.";
             };
           };
 

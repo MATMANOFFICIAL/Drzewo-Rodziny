@@ -66,6 +66,6 @@ export const GrampsjsAppStateMixin = superClass =>
     }
 
     get canUseChat() {
-      return true
+      return false
     }
   }

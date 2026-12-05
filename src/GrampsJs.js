@@ -120,7 +120,7 @@ export class GrampsJs extends LitElement {
   }
 
   get canUseChat() {
-    return true
+    return false
   }
 
   static get styles() {
