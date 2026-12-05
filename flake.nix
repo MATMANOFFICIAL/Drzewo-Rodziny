@@ -46,6 +46,7 @@
       nixosModules.default = { config, lib, ... }:
         let
           cfg = config.services.familytree;
+          homeDir = "/var/lib/${cfg.user}";
 
           grampsConfig = pkgs.writeText "gramps-config.cfg" ''
             import os
@@ -149,7 +150,7 @@
             users.users.${cfg.user} = {
               isSystemUser = true;
               group = cfg.group;
-              home = cfg.dataDir;
+              home = homeDir;
               createHome = true;
               description = "Gramps Web service user";
             };
@@ -170,13 +171,15 @@
                 Type = "simple";
                 User = cfg.user;
                 Group = cfg.group;
+                StateDirectory = cfg.user;
+                StateDirectoryMode = "0750";
                 WorkingDirectory = cfg.dataDir;
                 ExecStart = "${backend.pythonEnv}/bin/python -m gramps_webapi --config ${grampsConfig} run --host 127.0.0.1 --port ${toString cfg.port} --use-wsgi";
                 Restart = "always";
                 RestartSec = "10s";
                 LoadCredential = [ "secret-key:${cfg.secretKeyFile}" ];
                 Environment = [
-                  "HOME=${cfg.dataDir}"
+                  "HOME=${homeDir}"
                   "PYTHONPATH=${self}/backend:${backend.grampsPythonPath}"
                   "GI_TYPELIB_PATH=${backend.grampsGiTypelibPath}"
                   "GRAMPSWEB_CONFIG=${grampsConfig}"
@@ -190,6 +193,7 @@
                 ProtectSystem = "strict";
                 ReadWritePaths = [
                   cfg.dataDir
+                  homeDir
                   "/tmp"
                 ];
                 PrivateTmp = true;
