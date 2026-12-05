@@ -5,9 +5,10 @@ Provides protected API endpoints for viewing and clearing logs, accessible
 strictly and exclusively to site administrator 'matman' (role 5).
 """
 
+import datetime
+import ipaddress
 import os
 import sqlite3
-import datetime
 from flask import Blueprint, request, jsonify, g
 
 VISITORS_DB_PATH = os.environ.get(
@@ -15,6 +16,13 @@ VISITORS_DB_PATH = os.environ.get(
 )
 USERS_DB_PATH = os.environ.get(
     "USERS_DB_PATH", "/srv/data/private/familytree/data/users.sqlite"
+)
+TRUSTED_PROXY_CIDRS = tuple(
+    ipaddress.ip_network(cidr.strip(), strict=False)
+    for cidr in os.environ.get(
+        "TRUSTED_PROXY_CIDRS", "127.0.0.1/32,::1/128"
+    ).split(",")
+    if cidr.strip()
 )
 
 admin_visitors_bp = Blueprint("admin_visitors", __name__)
@@ -91,15 +99,35 @@ def parse_user_agent(ua_raw):
     return device, browser
 
 
+def _parse_ip(value):
+    if not value:
+        return None
+    try:
+        return ipaddress.ip_address(value.strip())
+    except ValueError:
+        return None
+
+
+def _is_trusted_proxy(address):
+    return any(
+        address.version == network.version and address in network
+        for network in TRUSTED_PROXY_CIDRS
+    )
+
+
 def get_client_ip(req):
-    xff = req.headers.get("X-Forwarded-For")
-    if xff:
-        # First IP in comma-separated list
-        return xff.split(",")[0].strip()
-    x_real_ip = req.headers.get("X-Real-IP")
-    if x_real_ip:
-        return x_real_ip.strip()
-    return req.remote_addr or "127.0.0.1"
+    remote_addr = _parse_ip(req.remote_addr)
+    if remote_addr is None:
+        return "127.0.0.1"
+    if not _is_trusted_proxy(remote_addr):
+        return str(remote_addr)
+
+    forwarded_for = req.headers.get("X-Forwarded-For", "")
+    for forwarded_addr in reversed(forwarded_for.split(",")):
+        address = _parse_ip(forwarded_addr)
+        if address is not None and not _is_trusted_proxy(address):
+            return str(address)
+    return str(remote_addr)
 
 
 def is_admin_user():

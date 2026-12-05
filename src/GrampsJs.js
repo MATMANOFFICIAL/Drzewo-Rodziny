@@ -23,11 +23,7 @@ import {
   getFrontendStrings,
   grampsStrings,
 } from './strings.js'
-import {
-  fireEvent,
-  apiVersionAtLeast,
-  isKeyEventInInput,
-} from './util.js'
+import {fireEvent, apiVersionAtLeast, isKeyEventInInput} from './util.js'
 
 import {appStateUpdatePermissions, getInitialAppState} from './appState.js'
 import {HistoryPoller, historyNotifications} from './historyPoller.js'
@@ -683,7 +679,7 @@ export class GrampsJs extends LitElement {
     this._loadDbInfo()
 
     const lang = this.appState.settings.lang || 'pl'
-    if (!this.appState.settings.lang || this.appState.settings.lang === 'en') {
+    if (!this.appState.settings.lang) {
       this.appState.updateSettings({lang: 'pl'})
       this._loadFrontendStrings('pl')
     } else {

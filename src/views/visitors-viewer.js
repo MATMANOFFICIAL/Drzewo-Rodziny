@@ -4,116 +4,122 @@
 
 class GrampsViewVisitors extends HTMLElement {
   static get observedAttributes() {
-    return ['active'];
+    return ['active']
   }
 
   constructor() {
-    super();
-    this.logs = [];
-    this.stats = { total: 0, todayVisits: 0, uniqueIps: 0 };
-    this.searchQuery = '';
-    this.searchTimer = null;
-    this.isLoading = false;
+    super()
+    this.logs = []
+    this.stats = {total: 0, todayVisits: 0, uniqueIps: 0}
+    this.searchQuery = ''
+    this.searchTimer = null
+    this.isLoading = false
   }
 
   connectedCallback() {
-    this.render();
+    this.render()
     if (this.hasAttribute('active')) {
-      this.fetchLogs();
+      this.fetchLogs()
     }
   }
 
   attributeChangedCallback(name, oldValue, newValue) {
     if (name === 'active' && this.hasAttribute('active')) {
-      this.fetchLogs();
+      this.fetchLogs()
     }
   }
 
   get token() {
-    return localStorage.getItem('access_token') || '';
+    return localStorage.getItem('access_token') || ''
   }
 
   async fetchLogs(search = '') {
-    this.isLoading = true;
-    const tbody = this.querySelector('#visitorsTableBody');
+    this.isLoading = true
+    const tbody = this.querySelector('#visitorsTableBody')
     if (tbody && !search) {
-      tbody.innerHTML = `<tr><td colspan="5" class="table-empty-msg">Ładowanie logów odwiedzin...</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" class="table-empty-msg">Ładowanie logów odwiedzin...</td></tr>`
     }
 
     try {
-      const q = search ? `&q=${encodeURIComponent(search)}` : '';
+      const q = search ? `&q=${encodeURIComponent(search)}` : ''
       const res = await fetch(`/api/admin/logs/visits?limit=250${q}`, {
         headers: {
-          'Authorization': `Bearer ${this.token}`,
-          'Accept': 'application/json'
-        }
-      });
+          Authorization: `Bearer ${this.token}`,
+          Accept: 'application/json',
+        },
+      })
 
       if (res.status === 401 || res.status === 403) {
-        this.renderUnauthorized();
-        return;
+        this.renderUnauthorized()
+        return
       }
 
-      const data = await res.json();
+      const data = await res.json()
       if (data.success) {
         this.stats = {
           total: data.total || 0,
           todayVisits: data.todayVisits || 0,
-          uniqueIps: data.uniqueIps || 0
-        };
-        this.logs = data.visits || [];
-        this.updateStatsUI();
-        this.renderTableBody();
+          uniqueIps: data.uniqueIps || 0,
+        }
+        this.logs = data.visits || []
+        this.updateStatsUI()
+        this.renderTableBody()
       } else {
         if (tbody) {
-          tbody.innerHTML = `<tr><td colspan="5" class="table-empty-msg error">${data.error || 'Błąd ładowania'}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="5" class="table-empty-msg error">${
+            data.error || 'Błąd ładowania'
+          }</td></tr>`
         }
       }
     } catch (err) {
-      console.error('Błąd pobierania wizyt:', err);
+      console.error('Błąd pobierania wizyt:', err)
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="5" class="table-empty-msg error">Błąd połączenia z serwerem</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="table-empty-msg error">Błąd połączenia z serwerem</td></tr>`
       }
     } finally {
-      this.isLoading = false;
+      this.isLoading = false
     }
   }
 
   async clearLogs() {
-    if (!confirm('Czy na pewno chcesz bezpowrotnie usunąć wszystkie logi odwiedzin?')) {
-      return;
+    if (
+      !confirm(
+        'Czy na pewno chcesz bezpowrotnie usunąć wszystkie logi odwiedzin?'
+      )
+    ) {
+      return
     }
     try {
       const res = await fetch('/api/admin/logs/visits/clear', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${this.token}`,
-          'Accept': 'application/json'
-        }
-      });
-      const data = await res.json();
+          Authorization: `Bearer ${this.token}`,
+          Accept: 'application/json',
+        },
+      })
+      const data = await res.json()
       if (data.success) {
-        alert('Logi odwiedzin zostały wyczyszczone.');
-        this.fetchLogs();
+        alert('Logi odwiedzin zostały wyczyszczone.')
+        this.fetchLogs()
       } else {
-        alert(data.error || 'Nie udało się wyczyścić logów.');
+        alert(data.error || 'Nie udało się wyczyścić logów.')
       }
     } catch (e) {
-      alert('Błąd połączenia z serwerem.');
+      alert('Błąd połączenia z serwerem.')
     }
   }
 
   updateStatsUI() {
-    const elTotal = this.querySelector('#statTotal');
-    const elToday = this.querySelector('#statToday');
-    const elUnique = this.querySelector('#statUnique');
-    if (elTotal) elTotal.textContent = this.stats.total;
-    if (elToday) elToday.textContent = this.stats.todayVisits;
-    if (elUnique) elUnique.textContent = this.stats.uniqueIps;
+    const elTotal = this.querySelector('#statTotal')
+    const elToday = this.querySelector('#statToday')
+    const elUnique = this.querySelector('#statUnique')
+    if (elTotal) elTotal.textContent = this.stats.total
+    if (elToday) elToday.textContent = this.stats.todayVisits
+    if (elUnique) elUnique.textContent = this.stats.uniqueIps
   }
 
   renderUnauthorized() {
-    const card = this.querySelector('.visitors-card');
+    const card = this.querySelector('.visitors-card')
     if (card) {
       card.innerHTML = `
         <div style="padding: 48px 24px; text-align: center; color: var(--md-sys-color-error, #ba1a1a);">
@@ -123,20 +129,20 @@ class GrampsViewVisitors extends HTMLElement {
             Logi odwiedzających są chronione i dostępne wyłącznie dla administratora witryny (matman).
           </p>
         </div>
-      `;
+      `
     }
   }
 
   escapeHtml(str) {
-    if (!str) return '';
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    if (!str) return ''
+    const div = document.createElement('div')
+    div.textContent = str
+    return div.innerHTML
   }
 
   renderTableBody() {
-    const tbody = this.querySelector('#visitorsTableBody');
-    if (!tbody) return;
+    const tbody = this.querySelector('#visitorsTableBody')
+    if (!tbody) return
 
     if (this.logs.length === 0) {
       tbody.innerHTML = `
@@ -149,24 +155,35 @@ class GrampsViewVisitors extends HTMLElement {
             </p>
           </td>
         </tr>
-      `;
-      return;
+      `
+      return
     }
 
-    tbody.innerHTML = this.logs.map(v => {
-      const dateStr = v.created_at || 'b.d.';
-      const adminTag = v.is_admin ? '<span class="pill-badge badge-admin">ADMIN</span>' : '';
-      
-      let devClass = 'badge-pc';
-      if (v.device_type === 'Telefon') devClass = 'badge-mobile';
-      else if (v.device_type === 'Tablet') devClass = 'badge-tablet';
-      else if (v.device_type === 'Bot / Skrypt') devClass = 'badge-bot';
+    tbody.innerHTML = this.logs
+      .map(v => {
+        const dateStr = v.created_at || 'b.d.'
+        const adminTag = v.is_admin
+          ? '<span class="pill-badge badge-admin">ADMIN</span>'
+          : ''
 
-      const deviceTag = `<span class="pill-badge ${devClass}">${this.escapeHtml(v.device_type || 'Komputer')}</span>`;
-      const browserTag = `<span class="pill-badge badge-browser">${this.escapeHtml(v.browser || 'Inna')}</span>`;
-      const refererInfo = v.referer ? `<div class="referer-info">Źródło: ${this.escapeHtml(v.referer)}</div>` : '';
+        let devClass = 'badge-pc'
+        if (v.device_type === 'Telefon') devClass = 'badge-mobile'
+        else if (v.device_type === 'Tablet') devClass = 'badge-tablet'
+        else if (v.device_type === 'Bot / Skrypt') devClass = 'badge-bot'
 
-      return `
+        const deviceTag = `<span class="pill-badge ${devClass}">${this.escapeHtml(
+          v.device_type || 'Komputer'
+        )}</span>`
+        const browserTag = `<span class="pill-badge badge-browser">${this.escapeHtml(
+          v.browser || 'Inna'
+        )}</span>`
+        const refererInfo = v.referer
+          ? `<div class="referer-info">Źródło: ${this.escapeHtml(
+              v.referer
+            )}</div>`
+          : ''
+
+        return `
         <tr>
           <td class="col-time">${this.escapeHtml(dateStr)}</td>
           <td class="col-ip">
@@ -180,8 +197,9 @@ class GrampsViewVisitors extends HTMLElement {
             ${refererInfo}
           </td>
         </tr>
-      `;
-    }).join('');
+      `
+      })
+      .join('')
   }
 
   render() {
@@ -609,34 +627,34 @@ class GrampsViewVisitors extends HTMLElement {
           </div>
         </div>
       </div>
-    `;
+    `
 
     // Bind event handlers
-    const searchInput = this.querySelector('#visitorsSearchInput');
+    const searchInput = this.querySelector('#visitorsSearchInput')
     if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        clearTimeout(this.searchTimer);
+      searchInput.addEventListener('input', e => {
+        clearTimeout(this.searchTimer)
         this.searchTimer = setTimeout(() => {
-          this.fetchLogs(e.target.value.trim());
-        }, 250);
-      });
+          this.fetchLogs(e.target.value.trim())
+        }, 250)
+      })
     }
 
-    const btnRefresh = this.querySelector('#btnRefreshLogs');
+    const btnRefresh = this.querySelector('#btnRefreshLogs')
     if (btnRefresh) {
       btnRefresh.addEventListener('click', () => {
-        const query = searchInput ? searchInput.value.trim() : '';
-        this.fetchLogs(query);
-      });
+        const query = searchInput ? searchInput.value.trim() : ''
+        this.fetchLogs(query)
+      })
     }
 
-    const btnClear = this.querySelector('#btnClearLogs');
+    const btnClear = this.querySelector('#btnClearLogs')
     if (btnClear) {
       btnClear.addEventListener('click', () => {
-        this.clearLogs();
-      });
+        this.clearLogs()
+      })
     }
   }
 }
 
-customElements.define('grampsjs-view-visitors', GrampsViewVisitors);
+customElements.define('grampsjs-view-visitors', GrampsViewVisitors)

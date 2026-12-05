@@ -154,7 +154,7 @@ describe('GrampsjsViewTree', () => {
     settings.treeChartNameDisplayFormat = 'Given Surname'
     view._fetchIfNeeded()
     expect(apiGet).toHaveBeenCalledTimes(1)
-    settings.treeChartAnc = 6
+    settings.relationshipChartAnc = 6
     view._fetchIfNeeded()
     expect(apiGet).toHaveBeenCalledTimes(2)
   })
@@ -238,9 +238,11 @@ describe('GrampsjsViewTree', () => {
       view._changeNumberSetting(separation, field)
       view._resetSettings()
       vi.runAllTimers()
-      expect(field.value).toBe('2')
+      expect(field.value).toBe(String(separation.default))
       expect(updateSettings).toHaveBeenCalledOnce()
-      expect(updateSettings.mock.calls[0][0].relationshipChartAnc).toBe(2)
+      expect(updateSettings.mock.calls[0][0].relationshipChartAnc).toBe(
+        separation.default
+      )
     })
   })
 
@@ -328,7 +330,7 @@ describe('GrampsjsViewTree', () => {
       update()
       view.appState.path = {page: 'tree', pageId: 'pedigree', pageId2: 'I7'}
       update()
-      expect(navs).toEqual([{path: 'tree/ancestor/I7', replace: true}])
+      expect(navs).toEqual([{path: 'tree/relationship/I7', replace: true}])
     })
 
     it('keeps the shown chart and person for a URL without them', () => {
@@ -415,7 +417,7 @@ describe('GrampsjsViewTree', () => {
       const {view, navs, update} = makeRoutedView({})
       update()
       expect(view.grampsId).toBe('')
-      expect(navs).toEqual([{path: 'tree/ancestor', replace: true}])
+      expect(navs).toEqual([{path: 'tree/relationship', replace: true}])
       view.appState.path = {page: 'tree', pageId: 'ancestor', pageId2: ''}
       view.settings = {homePerson: 'I3'}
       update()
@@ -426,6 +428,7 @@ describe('GrampsjsViewTree', () => {
   it('does not pass people fetched for one chart to another', () => {
     const {view, apiGet} = makeView()
     apiGet.mockReturnValue(new Promise(() => {}))
+    view._currentTabId = TREE_VIEWS.indexOf('ancestor')
     view.willUpdate(new Map())
     view._data = [{handle: 'A'}]
     view._fetchIfNeeded()
@@ -559,6 +562,7 @@ describe('expanded branches', () => {
   // A view of the ancestor chart of R (I1), with R and F (I2)
   function makeBranchView() {
     const {view, apiGet} = makeView()
+    view._currentTabId = TREE_VIEWS.indexOf('ancestor')
     view.willUpdate(new Map())
     view._data = [
       {handle: 'R', gramps_id: 'I1'},

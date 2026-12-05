@@ -24,30 +24,24 @@
         '';
       };
 
-      pythonEnv = pkgs.python3.withPackages (ps: [
-        ps.pygobject3
-        ps.pycairo
-        ps.pyicu
-        ps.orjson
-        ps.berkeleydb
-      ]);
-
-      grampsPythonPath = "${pkgs.gramps}/${pkgs.python3.sitePackages}:${pythonEnv}/${pkgs.python3.sitePackages}";
-      grampsGiTypelibPath = pkgs.lib.makeSearchPath "lib/girepository-1.0" [
-        pkgs.gtk3.out
-        pkgs.pango.out
-        pkgs.gdk-pixbuf.out
-        pkgs.glib.out
-        pkgs.harfbuzz.out
-        pkgs.gobject-introspection.out
-        pkgs.at-spi2-core.out
-      ];
+      backend = import ./nix/backend.nix { inherit pkgs; source = self; };
     in
     {
       packages.${system} = {
         inherit frontend;
+        backend = backend.pythonEnv;
         default = frontend;
       };
+
+      checks.${system}.backend-tests = pkgs.runCommand "familytree-backend-tests" {
+        nativeBuildInputs = [ backend.pythonEnv ];
+      } ''
+        export HOME="$TMPDIR"
+        export PYTHONPATH="${self}/backend:${backend.grampsPythonPath}"
+        export GI_TYPELIB_PATH="${backend.grampsGiTypelibPath}"
+        python -m unittest discover --start-directory ${self}/backend/tests
+        touch "$out"
+      '';
 
       nixosModules.default = { config, lib, ... }:
         let
@@ -57,47 +51,19 @@
             import os
 
             TREE = ${builtins.toJSON cfg.tree}
-            SECRET_KEY = os.environ.get("SECRET_KEY") or os.environ.get("GRAMPSWEB_SECRET_KEY", "")
+            credential_dir = os.environ.get("CREDENTIALS_DIRECTORY")
+            if not credential_dir:
+                raise RuntimeError("The familytree systemd credential directory is unavailable")
+            with open(os.path.join(credential_dir, "secret-key"), encoding="utf-8") as secret_file:
+                SECRET_KEY = secret_file.read().strip()
+            if not SECRET_KEY:
+                raise ValueError("The familytree SECRET_KEY credential must not be empty")
             USER_DB_URI = "sqlite:///${cfg.dataDir}/data/users.sqlite"
             STATIC_PATH = "${frontend}"
             MEDIA_BASE_DIR = ${builtins.toJSON cfg.dataDir}
-            BASE_URL = "http://localhost:${toString cfg.port}/"
+            BASE_URL = ${builtins.toJSON cfg.baseUrl}
             SEARCH_INDEX_DB_URI = "sqlite:///${cfg.dataDir}/data/indexdir/search_index.db"
             PROXY_FIX_X_FOR = 1
-          '';
-
-          startScript = pkgs.writeShellScript "familytree-start" ''
-            set -euo pipefail
-
-            mkdir -p "${cfg.dataDir}/data" "${cfg.dataDir}/media" "${cfg.dataDir}/.local/share/gramps/gramps60/plugins"
-
-            ln -sfn "${self}/backend/gramps-plugins/degreesofseparation.gpr.py" \
-              "${cfg.dataDir}/.local/share/gramps/gramps60/plugins/degreesofseparation.gpr.py"
-            ln -sfn "${self}/backend/gramps-plugins/degreesofseparation.py" \
-              "${cfg.dataDir}/.local/share/gramps/gramps60/plugins/degreesofseparation.py"
-
-            if [ ! -x "${cfg.dataDir}/venv/bin/python3" ]; then
-              "${pkgs.python3}/bin/python3" -m venv "${cfg.dataDir}/venv"
-              "${cfg.dataDir}/venv/bin/python3" -m pip install --no-cache-dir \
-                "gramps-webapi==3.26.0" "waitress"
-            fi
-
-            SITE_PACKAGES="$("${cfg.dataDir}/venv/bin/python3" -c 'import site; print(site.getsitepackages()[0])')"
-            PATCH_FILE="${self}/backend/patches/gramps-webapi-3.26.0.patch"
-            if "${pkgs.patch}/bin/patch" -d "$SITE_PACKAGES" -p1 --dry-run -N -s < "$PATCH_FILE" >/dev/null 2>&1; then
-              "${pkgs.patch}/bin/patch" -d "$SITE_PACKAGES" -p1 -N < "$PATCH_FILE"
-            fi
-
-            export PATH="${pythonEnv}/bin:${pkgs.graphviz}/bin:${pkgs.ghostscript}/bin:$PATH"
-            export PYTHONPATH="${self}/backend:${grampsPythonPath}:''${PYTHONPATH:-}"
-            export GI_TYPELIB_PATH="${grampsGiTypelibPath}:''${GI_TYPELIB_PATH:-}"
-            export GRAMPSWEB_CONFIG="${grampsConfig}"
-            export VISITORS_DB_PATH="${cfg.dataDir}/data/visitors.sqlite"
-            export USERS_DB_PATH="${cfg.dataDir}/data/users.sqlite"
-
-            exec "${cfg.dataDir}/venv/bin/python3" -m gramps_webapi \
-              --config "${grampsConfig}" \
-              run --host 127.0.0.1 --port "${toString cfg.port}" --use-wsgi
           '';
         in
         {
@@ -134,6 +100,22 @@
               description = "Nginx virtual host domain.";
             };
 
+            baseUrl = lib.mkOption {
+              type = lib.types.str;
+              default =
+                if cfg.enableNginx then
+                  "https://${cfg.domain}/"
+                else
+                  "http://127.0.0.1:${toString cfg.port}/";
+              description = "Public base URL used by Gramps Web; set this when TLS or proxying is external.";
+            };
+
+            trustedProxyCidrs = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ "127.0.0.1/32" "::1/128" ];
+              description = "CIDR ranges allowed to supply X-Forwarded-For addresses.";
+            };
+
             enableNginx = lib.mkOption {
               type = lib.types.bool;
               default = true;
@@ -146,14 +128,22 @@
               description = "Gramps tree name.";
             };
 
-            envFile = lib.mkOption {
-              type = lib.types.nullOr lib.types.path;
-              default = null;
-              description = "Path to environment file containing SECRET_KEY.";
+            secretKeyFile = lib.mkOption {
+              type = lib.types.str;
+              description = "Absolute path to a stable, non-empty secret key file outside the Nix store.";
             };
           };
 
           config = lib.mkIf cfg.enable {
+            assertions = [
+              {
+                assertion =
+                  lib.hasPrefix "/" cfg.secretKeyFile
+                  && !(lib.hasPrefix "${builtins.storeDir}/" cfg.secretKeyFile);
+                message = "services.familytree.secretKeyFile must be an absolute path outside the Nix store.";
+              }
+            ];
+
             users.groups.${cfg.group} = { };
 
             users.users.${cfg.user} = {
@@ -181,13 +171,19 @@
                 User = cfg.user;
                 Group = cfg.group;
                 WorkingDirectory = cfg.dataDir;
-                ExecStart = "${startScript}";
+                ExecStart = "${backend.pythonEnv}/bin/python -m gramps_webapi --config ${grampsConfig} run --host 127.0.0.1 --port ${toString cfg.port} --use-wsgi";
                 Restart = "always";
                 RestartSec = "10s";
+                LoadCredential = [ "secret-key:${cfg.secretKeyFile}" ];
                 Environment = [
                   "HOME=${cfg.dataDir}"
+                  "PYTHONPATH=${self}/backend:${backend.grampsPythonPath}"
+                  "GI_TYPELIB_PATH=${backend.grampsGiTypelibPath}"
+                  "GRAMPSWEB_CONFIG=${grampsConfig}"
+                  "VISITORS_DB_PATH=${cfg.dataDir}/data/visitors.sqlite"
+                  "USERS_DB_PATH=${cfg.dataDir}/data/users.sqlite"
+                  "TRUSTED_PROXY_CIDRS=${lib.concatStringsSep "," cfg.trustedProxyCidrs}"
                 ];
-                EnvironmentFile = lib.mkIf (cfg.envFile != null) cfg.envFile;
 
                 # Sandboxing & OPSEC Hardening
                 ProtectHome = true;
@@ -203,6 +199,7 @@
                 RestrictRealtime = true;
                 RestrictSUIDSGID = true;
               };
+              path = [ pkgs.graphviz pkgs.ghostscript ];
             };
 
             services.nginx.virtualHosts.${cfg.domain} = lib.mkIf cfg.enableNginx {
