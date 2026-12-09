@@ -127,6 +127,11 @@ def get_client_ip(req):
         address = _parse_ip(forwarded_addr)
         if address is not None and not _is_trusted_proxy(address):
             return str(address)
+
+    real_ip = _parse_ip(req.headers.get("X-Real-IP"))
+    if real_ip is not None and not _is_trusted_proxy(real_ip):
+        return str(real_ip)
+
     return str(remote_addr)
 
 
